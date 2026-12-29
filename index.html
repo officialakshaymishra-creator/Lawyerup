@@ -340,8 +340,21 @@ fetch('news.json', {cache: 'no-cache'}).then(r => r.json()).then(items => {
       return e;
     };
     add('h3', n.title, 'h5');
-    add('p', [n.case_name, n.court, n.date].filter(Boolean).join(', '), 'small text-muted mb-2');
+    const metadata = [
+      n.case_name,
+      n.court,
+      n.source,
+      n.category,
+      n.publication_date || n.date,
+      n.judgment_date ? `Judgment: ${n.judgment_date}` : ''
+    ].filter(Boolean);
+    add('p', metadata.join(' | '), 'small text-muted mb-2');
     add('p', n.summary, 'mb-2');
+    if (n.summary_type === 'publisher feed excerpt') {
+      add('p', 'Publisher-provided feed excerpt', 'small text-muted mb-2');
+    } else if (n.summary_type === 'not provided') {
+      add('p', 'The publisher feed did not provide a summary.', 'small text-muted mb-2');
+    }
     const a = add('a', 'Read the source');
     if (n.url.startsWith('https://')) a.href = n.url;
     a.target = '_blank';

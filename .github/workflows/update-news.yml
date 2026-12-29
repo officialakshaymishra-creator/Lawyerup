@@ -1,0 +1,36 @@
+name: Update legal news
+
+on:
+  schedule:
+    - cron: "30 0,6,12,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-legal-news
+  cancel-in-progress: false
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@v4
+
+      - name: Update news from publisher feeds
+        run: python3 scripts/update_news.py
+
+      - name: Commit and push changed news
+        run: |
+          if git diff --quiet -- news.json; then
+            echo "No news changes to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news.json
+          git commit -m "Update legal news feed"
+          git push

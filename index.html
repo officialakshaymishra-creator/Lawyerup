@@ -41,6 +41,12 @@
             overflow-x: hidden;
         }
 
+        .news-list {
+            max-height: 70vh;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
         h1, h2, h3, h4, h5, .navbar-brand {
             font-family: 'Playfair Display', serif;
             font-weight: 700;
@@ -321,15 +327,20 @@
 <section id="updates" style="background:#f4f4f4">
   <div class="container" style="max-width:820px">
     <h2 class="mb-4">Legal Updates</h2>
-    <div id="newsList">Loading updates…</div>
+    <div id="newsList" class="news-list" tabindex="0" aria-label="Legal updates">Loading updates…</div>
     <p class="small text-muted mt-3">For general information only. Please verify from the official source. Not legal advice.</p>
   </div>
 </section>
 <script>
 fetch('news.json', {cache: 'no-cache'}).then(r => r.json()).then(items => {
   const box = document.getElementById('newsList');
-  box.textContent = items.length ? '' : 'No updates yet.';
-  items.slice(0, 8).forEach(n => {
+  if (!items.length) {
+    box.textContent = 'No updates yet.';
+    return;
+  }
+  box.textContent = '';
+
+  const renderArticle = n => {
     const art = document.createElement('article');
     art.className = 'bg-white p-4 mb-3 border';
     const add = (tag, text, cls) => {
@@ -359,8 +370,38 @@ fetch('news.json', {cache: 'no-cache'}).then(r => r.json()).then(items => {
     if (n.url.startsWith('https://')) a.href = n.url;
     a.target = '_blank';
     a.rel = 'noopener';
-    box.appendChild(art);
-  });
+    return art;
+  };
+
+  if (!('IntersectionObserver' in window)) {
+    items.forEach(n => box.appendChild(renderArticle(n)));
+    return;
+  }
+
+  let displayedCount = 0;
+  const sentinel = document.createElement('p');
+  sentinel.className = 'small text-muted text-center';
+  const appendBatch = () => {
+    items.slice(displayedCount, displayedCount + 11).forEach(n => {
+      box.insertBefore(renderArticle(n), sentinel);
+    });
+    displayedCount = Math.min(displayedCount + 11, items.length);
+    if (displayedCount === items.length) {
+      sentinel.remove();
+      observer.disconnect();
+    } else {
+      sentinel.textContent = 'Scroll for 11 older updates.';
+      observer.observe(sentinel);
+    }
+  };
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      observer.unobserve(sentinel);
+      appendBatch();
+    }
+  }, {root: box, rootMargin: '100px'});
+  box.appendChild(sentinel);
+  appendBatch();
 }).catch(() => {
   document.getElementById('newsList').textContent = 'Updates are not available right now.';
 });

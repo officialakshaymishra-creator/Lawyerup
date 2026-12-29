@@ -2,6 +2,7 @@ import sys
 import unittest
 import urllib.error
 import urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -64,22 +65,28 @@ class UpdateNewsTests(unittest.TestCase):
         self.assertNotIn("hidden", item["summary"])
         self.assertTrue(item["summary"].endswith("..."))
 
-    def test_merge_deduplicates_urls_and_retains_only_latest_hundred(self):
+    def test_merge_preserves_all_existing_items_and_adds_only_11_newest(self):
         existing = [
-            {"url": "https://example.test/story?utm_medium=feed", "title": "Old copy", "date": "2026-01-01"}
-        ] + [
-            {"url": f"https://example.test/{n}", "title": str(n), "date": f"2026-01-{(n % 28) + 1:02}"}
-            for n in range(110)
+            {"url": "https://example.test/old-1", "title": "Old 1", "date": "2025-01-01"},
+            {"url": "https://example.test/old-2", "title": "Old 2", "date": "2025-01-02"},
+            {"url": "https://example.test/known?utm_medium=feed", "title": "Known old story"},
         ]
-        incoming = [
-            {"url": "https://example.test/story", "title": "Fresh copy", "date": "2026-12-28"}
-        ]
+        incoming = [{"url": "https://example.test/known", "title": "Duplicate"}]
+        start = date(2026, 1, 1)
+        incoming.extend(
+            {
+                "url": f"https://example.test/new-{n}",
+                "title": f"New {n}",
+                "date": (start + timedelta(days=n)).isoformat(),
+            }
+            for n in range(15)
+        )
 
         merged = merge_items(existing, incoming)
 
-        self.assertEqual(len(merged), 100)
-        self.assertEqual(merged[0]["title"], "Fresh copy")
-        self.assertEqual(len({item["url"] for item in merged}), 100)
+        self.assertEqual(len(merged), 14)
+        self.assertEqual([item["title"] for item in merged[:11]], [f"New {n}" for n in range(14, 3, -1)])
+        self.assertEqual(merged[-3:], existing)
 
     def test_dates_that_cannot_be_parsed_are_not_fabricated(self):
         self.assertEqual(parse_date("not a date"), "")

@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NEWS_PATH = ROOT / "news.json"
-MAX_ITEMS = 100
+MAX_NEW_PER_RUN = 11
 USER_AGENT = "LawyerupLegalNewsBot/1.0 (+https://github.com/officialakshaymishra-creator/Lawyerup)"
 
 SOURCES = (
@@ -283,12 +283,17 @@ def date_sort_value(item: dict[str, object]) -> tuple[int, int]:
 
 
 def merge_items(existing: list[dict[str, object]], incoming: list[dict[str, str]]) -> list[dict[str, object]]:
-    by_url: dict[str, dict[str, object]] = {}
-    for item in incoming + existing:
+    existing_urls = {
+        normalize_url(str(item.get("url", ""))) or str(item.get("url", ""))
+        for item in existing
+    }
+    new_by_url: dict[str, dict[str, str]] = {}
+    for item in incoming:
         url = normalize_url(str(item.get("url", "")))
-        if url:
-            by_url.setdefault(url, {**item, "url": url})
-    return sorted(by_url.values(), key=date_sort_value, reverse=True)[:MAX_ITEMS]
+        if url and url not in existing_urls:
+            new_by_url.setdefault(url, {**item, "url": url})
+    new_items = sorted(new_by_url.values(), key=date_sort_value, reverse=True)
+    return new_items[:MAX_NEW_PER_RUN] + existing
 
 
 def update_news() -> int:

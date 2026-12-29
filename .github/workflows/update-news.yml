@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
 
 concurrency:
@@ -24,9 +25,11 @@ jobs:
         run: python3 scripts/update_news.py
 
       - name: Commit and push changed news
+        id: commit-news
         run: |
           if git diff --quiet -- news.json; then
             echo "No news changes to publish."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -34,3 +37,11 @@ jobs:
           git add news.json
           git commit -m "Update legal news feed"
           git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy updated site
+        if: steps.commit-news.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh workflow run static.yml --repo "$REPOSITORY" --ref main
